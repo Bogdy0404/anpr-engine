@@ -1,5 +1,7 @@
 # ANPR Engine
 
+[![CI](https://github.com/Bogdy0404/anpr-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Bogdy0404/anpr-engine/actions/workflows/ci.yml)
+
 Fast, lightweight Automatic Number Plate Recognition (ANPR) tool built in Python with ONNX Runtime, OpenCV, and position-aware post-processing for Romanian license plates.
 
 ## Features
@@ -30,7 +32,7 @@ anpr-engine/
 Requires Python 3.10–3.12 and [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
-git clone [https://github.com/](https://github.com/)<username>/anpr-engine.git
+git clone [https://github.com/](https://github.com/)Bogdy0404/anpr-engine.git
 cd anpr-engine
 uv sync
 ```
