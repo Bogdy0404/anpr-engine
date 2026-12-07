@@ -30,8 +30,10 @@ def main() -> None:
         return
 
     for idx, res in enumerate(results, start=1):
+        status = "RO" if res.is_valid_ro else "ALT"
+        extra = f" (brut: {res.raw_text})" if res.raw_text != res.text else ""
         print(
-            f"[{idx}] Număr: {res.text} | "
+            f"[{idx}] [{status}] Număr: {res.text}{extra} | "
             f"OCR: {res.ocr_confidence:.1%} | Detecție: {res.detector_confidence:.1%}"
         )
 

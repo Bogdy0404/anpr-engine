@@ -12,6 +12,8 @@ class BoundingBox:
 @dataclass(frozen=True)
 class PlateResult:
     text: str
+    raw_text: str
+    is_valid_ro: bool
     ocr_confidence: float
     detector_confidence: float
     bbox: BoundingBox

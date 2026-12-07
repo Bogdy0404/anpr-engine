@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 from fast_alpr import ALPR
 
+from anpr_engine.postprocess import parse_romanian_plate
 from anpr_engine.schemas import BoundingBox, PlateResult
 
 
@@ -14,7 +15,6 @@ class ANPRPipeline:
 
     def __init__(self, min_confidence: float = 0.4) -> None:
         self.min_confidence = min_confidence
-        # Modelele ONNX se descarcă automat la prima rulare și rămân în cache local
         self._alpr = ALPR()
 
     def predict_frame(self, frame: np.ndarray) -> list[PlateResult]:
@@ -34,10 +34,15 @@ class ANPRPipeline:
             else:
                 ocr_conf = 0.0
 
+            raw_text = item.ocr.text.strip()
+            clean_text, is_valid_ro = parse_romanian_plate(raw_text)
+
             box = item.detection.bounding_box
             plates.append(
                 PlateResult(
-                    text=item.ocr.text.strip(),
+                    text=clean_text,
+                    raw_text=raw_text,
+                    is_valid_ro=is_valid_ro,
                     ocr_confidence=round(ocr_conf, 3),
                     detector_confidence=round(det_conf, 3),
                     bbox=BoundingBox(
@@ -51,7 +56,9 @@ class ANPRPipeline:
 
         return plates
 
-    def predict_file(self, image_path: str | Path) -> tuple[np.ndarray, list[PlateResult]]:
+    def predict_file(
+        self, image_path: str | Path
+    ) -> tuple[np.ndarray, list[PlateResult]]:
         path = Path(image_path)
         frame = cv2.imread(str(path))
         if frame is None:
@@ -67,9 +74,10 @@ def draw_results(frame: np.ndarray, results: list[PlateResult]) -> np.ndarray:
 
     for res in results:
         x1, y1, x2, y2 = res.bbox.x1, res.bbox.y1, res.bbox.x2, res.bbox.y2
+        color = (0, 220, 0) if res.is_valid_ro else (0, 180, 255)
         label = f"{res.text} ({res.ocr_confidence:.0%})"
 
-        cv2.rectangle(annotated, (x1, y1), (x2, y2), (0, 220, 0), 2)
+        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
         text_y = max(y1 - 10, 25)
         cv2.putText(
             annotated,
@@ -77,7 +85,7 @@ def draw_results(frame: np.ndarray, results: list[PlateResult]) -> np.ndarray:
             (x1, text_y),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
-            (0, 220, 0),
+            color,
             2,
             cv2.LINE_AA,
         )
