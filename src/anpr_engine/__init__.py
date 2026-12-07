@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from anpr-engine!")
+from anpr_engine.cli import main
+
+__all__ = ["main"]
