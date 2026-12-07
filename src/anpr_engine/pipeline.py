@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import cv2
@@ -13,9 +14,26 @@ from anpr_engine.schemas import BoundingBox, PlateResult
 class ANPRPipeline:
     """Detectează și citește numerele de înmatriculare dintr-o imagine."""
 
-    def __init__(self, min_confidence: float = 0.4) -> None:
+    def __init__(
+        self,
+        min_confidence: float = 0.4,
+        min_ocr_confidence: float = 0.5,
+        min_text_length: int = 4,
+        providers: list[str] | None = None,
+    ) -> None:
         self.min_confidence = min_confidence
-        self._alpr = ALPR()
+        self.min_ocr_confidence = min_ocr_confidence
+        self.min_text_length = min_text_length
+
+        # Pe macOS, CoreML EP aruncă erori pe tensori goi (frame-uri fără plăcuțe)
+        if providers is None and sys.platform == "darwin":
+            providers = ["CPUExecutionProvider"]
+
+        self._alpr = ALPR(
+            detector_conf_thresh=min_confidence,
+            detector_providers=providers,
+            ocr_providers=providers,
+        )
 
     def predict_frame(self, frame: np.ndarray) -> list[PlateResult]:
         raw_results = self._alpr.predict(frame)
@@ -36,6 +54,11 @@ class ANPRPipeline:
 
             raw_text = item.ocr.text.strip()
             clean_text, is_valid_ro = parse_romanian_plate(raw_text)
+            if (
+                len(clean_text) < self.min_text_length
+                or ocr_conf < self.min_ocr_confidence
+            ):
+                continue
 
             box = item.detection.bounding_box
             plates.append(

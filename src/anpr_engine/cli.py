@@ -33,24 +33,27 @@ def _run_image(args: argparse.Namespace) -> None:
 
 def _run_video(args: argparse.Namespace) -> None:
     pipeline = ANPRPipeline(min_confidence=args.min_conf)
-    best_seen = process_video(
+    confirmed = process_video(
         source=args.source,
         pipeline=pipeline,
         output_path=args.output,
         frame_skip=args.frame_skip,
+        min_hits=args.min_hits,
         show=args.show,
     )
 
-    if not best_seen:
-        print("Nu a fost detectat niciun număr în video.")
+    if not confirmed:
+        print("Nu a fost confirmat niciun număr în video.")
         return
 
-    print("\nNumere unice detectate:")
-    for res in sorted(
-        best_seen.values(), key=lambda r: r.ocr_confidence, reverse=True
-    ):
+    print("\nNumere confirmate:")
+    for item in confirmed:
+        res = item.plate
         status = "RO" if res.is_valid_ro else "ALT"
-        print(f"  [{status}] {res.text} (OCR maxim: {res.ocr_confidence:.1%})")
+        print(
+            f"  [{status}] {res.text} "
+            f"(OCR maxim: {res.ocr_confidence:.1%}, confirmat în {item.hits} frame-uri)"
+        )
 
     if args.output is not None:
         print(f"\nVideo-ul procesat a fost salvat în: {args.output}")
@@ -97,6 +100,12 @@ def main() -> None:
         type=int,
         default=2,
         help="Rulează inferența o dată la N frame-uri (implicit: 2)",
+    )
+    vid_parser.add_argument(
+        "--min-hits",
+        type=int,
+        default=3,
+        help="Număr minim de frame-uri pentru confirmarea plăcuței (implicit: 3)",
     )
     vid_parser.add_argument(
         "--show",

@@ -7,6 +7,7 @@ import cv2
 
 from anpr_engine.pipeline import ANPRPipeline, draw_results
 from anpr_engine.schemas import PlateResult
+from anpr_engine.tracker import ConfirmedPlate, PlateTracker
 
 
 def process_video(
@@ -15,8 +16,9 @@ def process_video(
     output_path: Path | None = None,
     *,
     frame_skip: int = 2,
+    min_hits: int = 3,
     show: bool = False,
-) -> dict[str, PlateResult]:
+) -> list[ConfirmedPlate]:
     """Procesează un fișier video sau un stream webcam (ex. '0')."""
     capture_source: int | str = int(source) if str(source).isdigit() else str(source)
     cap = cv2.VideoCapture(capture_source)
@@ -32,7 +34,7 @@ def process_video(
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         writer = cv2.VideoWriter(str(output_path), fourcc, fps, (width, height))
 
-    best_seen: dict[str, PlateResult] = {}
+    tracker = PlateTracker(min_hits=min_hits)
     last_results: list[PlateResult] = []
     frame_idx = 0
     step = max(1, frame_skip)
@@ -45,11 +47,8 @@ def process_video(
                 break
 
             if frame_idx % step == 0:
-                last_results = pipeline.predict_frame(frame)
-                for res in last_results:
-                    prev = best_seen.get(res.text)
-                    if prev is None or res.ocr_confidence > prev.ocr_confidence:
-                        best_seen[res.text] = res
+                raw_results = pipeline.predict_frame(frame)
+                last_results = tracker.update(raw_results, frame_idx)
 
             annotated = draw_results(frame, last_results)
             now = time.perf_counter()
@@ -82,4 +81,4 @@ def process_video(
         if show:
             cv2.destroyAllWindows()
 
-    return best_seen
+    return tracker.get_confirmed_plates()
